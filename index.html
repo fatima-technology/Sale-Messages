@@ -788,6 +788,11 @@
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Report Date</label>
                 <input type="date" id="reportDate" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" onchange="onReportDateChange()">
                 <div id="dateHint" class="flex flex-wrap gap-1.5 mt-2"></div>
+                <div id="fridayBanner" class="hidden rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 mt-2">
+                    <p class="text-xs font-bold text-rose-300 flex items-center gap-1.5"><i class="fa-solid fa-moon"></i> Friday - Chutti ka din</p>
+                    <p class="text-[11px] text-rose-100/80 mt-0.5">Friday ko report nahi banti. Next Day Shift Thursday ke baad khud Saturday par chala jata hai.</p>
+                    <button type="button" onclick="skipToSaturday()" class="mt-2 text-xs font-bold bg-rose-500 text-white py-2 px-3 rounded-lg"><i class="fa-solid fa-forward mr-1"></i>Saturday par le jao</button>
+                </div>
             </div>
 
             <!-- Today Booking -->
@@ -1152,7 +1157,7 @@
         </div>
         <div class="sheet-body space-y-4">
             <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-3.5 text-[12px] text-sky-50 leading-relaxed">
-                Jis din ki sale add karna <b>reh gayi thi</b>, us ki date chunein. Form us din ke liye khul jayega - sale bharein aur <b>Save Changes</b> dabayein. Us ke baad walay dinon ki <b>MTD khud dobara hisaab</b> ho jayegi, aur aaj ki entry ko kuch nahi hoga.
+                Jis din ki sale add karna <b>reh gayi thi</b>, us ki date chunein. Form us din ke liye khul jayega - sale bharein aur <b>Save Changes</b> dabayein. Us ke baad walay dinon ki <b>MTD khud dobara hisaab</b> ho jayegi, aur aaj ki entry ko kuch nahi hoga. <b>Friday chutti hai</b> - us din ki entry system nahi lega.
             </div>
             <div class="field">
                 <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Missed Din ki Date</label>
@@ -1378,11 +1383,17 @@ W/s.{execWs}
             const p = (raw || '').split('-');
             return p.length === 3 ? `${p[2]}/${p[1]}/${p[0].slice(2)}` : raw;
         }
+        function isFriday(raw) {
+            const p = (raw || '').split('-').map(Number);
+            if (p.length !== 3 || p.some(isNaN)) return false;
+            return new Date(p[0], p[1] - 1, p[2]).getDay() === 5;
+        }
         function nextDate(raw) {
             const p = (raw || '').split('-').map(Number);
             if (p.length !== 3 || p.some(isNaN)) return localDateStr(new Date());
             const d = new Date(p[0], p[1] - 1, p[2]);
             d.setDate(d.getDate() + 1);
+            if (d.getDay() === 5) d.setDate(d.getDate() + 1);   // Friday chutti hai - skip karke Saturday
             return localDateStr(d);
         }
         function readJSON(key, fallback) {
@@ -1515,6 +1526,7 @@ W/s.{execWs}
                 Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : m);
 
             $('msgPreview').value = msg;
+            updateFridayBanner();
             saveStateToStorage();
             return msg;
         }
@@ -1581,7 +1593,14 @@ W/s.{execWs}
             });
             applyState(next);
 
-            showToast(ok ? 'Copy ho gaya & agla din ready!' : 'History mein save, lekin copy nahi hua', !ok);
+            const friNote = (() => {
+                const pp = (current.reportDate || '').split('-').map(Number);
+                if (pp.length !== 3 || pp.some(isNaN)) return '';
+                const dd = new Date(pp[0], pp[1] - 1, pp[2]);
+                dd.setDate(dd.getDate() + 1);
+                return dd.getDay() === 5 ? ' Friday ki chutti skip ho gayi.' : '';
+            })();
+            showToast((ok ? 'Copy ho gaya & agla din ready!' : 'History mein save, lekin copy nahi hua') + friNote, !ok);
         }
 
         function undoLastShift() {
@@ -1655,6 +1674,7 @@ W/s.{execWs}
             $('msgPreview').value = entry.msg;
             $('displayMtd').value = num(snap.prevMtd) + num(snap.yestRetail) + num(snap.yestWs);
             setFormLocked(true);
+            updateFridayBanner();
             $('viewDateText').textContent = formatDate(entry.date);
             $('viewNote').textContent = entry.state
                 ? 'Sirf dekhne ke liye. Is mein kuch badla nahi jayega.'
@@ -1688,6 +1708,11 @@ W/s.{execWs}
             if (viewMode) {
                 // Purani date se aisi date par gaye jiska record nahi - missed day add ka poochho
                 const curView = $('viewDateText').textContent ? reverseDate($('viewDateText').textContent) : liveDate;
+                if (isFriday(d)) {
+                    showToast('Friday chutti ka din hai - is date ki report nahi banti', true);
+                    $('reportDate').value = curView;
+                    return;
+                }
                 if (confirm(formatDate(d) + ' ki koi report save nahi hai.\n\nKya ye din Missed Day ke tor par add karein?')) {
                     cancelEditSilent();
                     startAddMissed(d);
@@ -1697,6 +1722,12 @@ W/s.{execWs}
                 return;
             }
             if (d && liveDate && d < liveDate) {
+                if (isFriday(d)) {
+                    showToast('Friday chutti ka din hai - is date ki report nahi banti', true);
+                    $('reportDate').value = liveDate;
+                    calculateAll();
+                    return;
+                }
                 const ok = confirm(formatDate(d) + ' ki koi purani report save nahi hai.\n\nKya ye din Missed Day ke tor par add karein? (Aaj ki entry safe rahegi)');
                 if (!ok) { $('reportDate').value = liveDate; return; }
                 startAddMissed(d);
@@ -2759,6 +2790,7 @@ W/s.{execWs}
             if (!entry) { showToast('Is date ki saved report nahi mili', true); return; }
             editMode = true; editKind = 'edit'; editDate = entry.date;
             setFormLocked(false);
+            updateFridayBanner();
             const snap = entry.state ? Object.assign({}, entry.state) : stateFromMessage(entry, liveState);
             snap.reportDate = entry.date;
             applyState(snap);
@@ -2768,8 +2800,24 @@ W/s.{execWs}
             showToast('Edit mode on - tabdeeli karke Save karein');
         }
 
+        function updateFridayBanner() {
+            const b = $('fridayBanner');
+            if (!b) return;
+            const show = !viewMode && !editMode && isFriday($('reportDate').value);
+            b.classList.toggle('hidden', !show);
+        }
+        function skipToSaturday() {
+            const d = $('reportDate').value;
+            if (!isFriday(d)) return;
+            $('reportDate').value = nextDate(d);
+            calculateAll();
+            renderDateHint();
+            showToast('Saturday par aa gaye - Friday chutti hai');
+        }
+
         function startAddMissed(date) {
             if (!date) { showToast('Pehle date chunein', true); return; }
+            if (isFriday(date)) { showToast('Friday ko chutti hoti hai - is din ki entry nahi banti', true); return; }
             const existing = findHistory(date);
             if (existing) {
                 $('reportDate').value = date;
