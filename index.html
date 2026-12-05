@@ -761,9 +761,14 @@
                         <p id="viewNote" class="text-[11px] text-amber-100/80 mt-0.5">Sirf dekhne ke liye. Is mein kuch badla nahi jayega.</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2 mt-3">
+                <div id="viewActions" class="grid grid-cols-3 gap-2 mt-3">
                     <button onclick="copyOnly()" class="text-xs font-bold bg-amber-400/20 text-amber-200 py-2.5 rounded-xl"><i class="fa-regular fa-copy mr-1"></i>Copy</button>
+                    <button onclick="startEditOld()" class="text-xs font-bold bg-sky-500 text-white py-2.5 rounded-xl"><i class="fa-solid fa-pen mr-1"></i>Edit Karein</button>
                     <button onclick="exitViewMode(true)" class="text-xs font-bold bg-amber-400 text-amber-950 py-2.5 rounded-xl"><i class="fa-solid fa-arrow-rotate-left mr-1"></i>Aaj par wapas</button>
+                </div>
+                <div id="editActions" class="hidden grid grid-cols-2 gap-2 mt-3">
+                    <button onclick="saveEditedOld()" class="text-xs font-bold bg-emerald-500 text-white py-2.5 rounded-xl"><i class="fa-solid fa-check mr-1"></i>Save Changes</button>
+                    <button onclick="cancelEditOld()" class="text-xs font-bold bg-slate-600 text-white py-2.5 rounded-xl"><i class="fa-solid fa-xmark mr-1"></i>Cancel</button>
                 </div>
             </div>
 
@@ -867,6 +872,9 @@
             <button id="shiftBtn" onclick="copyAndAdvance()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 text-sm sm:text-base">
                 <i class="fa-solid fa-forward"></i> Copy Message &amp; Next Day Shift
             </button>
+            <button id="detailBtn" onclick="openDetailSheet()" class="w-full bg-slate-700/70 hover:bg-slate-700 text-teal-200 font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-sm">
+                <i class="fa-solid fa-list-check"></i> Pichli Reports ki Detail Banayein
+            </button>
         </div>
     </div>
 
@@ -912,7 +920,22 @@
             </button>
             <button class="menu-item" onclick="closeMenu(); openHistoryModal()">
                 <span class="mi-icon bg-emerald-500/15 text-emerald-300"><i class="fa-solid fa-clock-rotate-left"></i></span>
-                <span class="flex-1 text-left"><b>History</b><small>Purani reports dekhein / copy karein</small></span>
+                <span class="flex-1 text-left"><b>History</b><small>Purani reports dekhein / edit karein</small></span>
+                <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
+            </button>
+            <button class="menu-item" onclick="closeMenu(); openDetailSheet()">
+                <span class="mi-icon bg-teal-500/15 text-teal-300"><i class="fa-solid fa-list-check"></i></span>
+                <span class="flex-1 text-left"><b>Sale Detail</b><small>Pichli reports ki mukammal detail message</small></span>
+                <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
+            </button>
+            <button class="menu-item" onclick="closeMenu(); openSheet('missedSheet'); prefillMissedDate()">
+                <span class="mi-icon bg-sky-500/15 text-sky-300"><i class="fa-solid fa-calendar-plus"></i></span>
+                <span class="flex-1 text-left"><b>Missed Din Add Karein</b><small>Jo din ki sale reh gayi, wo add karein</small></span>
+                <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
+            </button>
+            <button class="menu-item" onclick="closeMenu(); openSheet('backupSheet'); refreshBackupInfo()">
+                <span class="mi-icon bg-indigo-500/15 text-indigo-300"><i class="fa-solid fa-box-archive"></i></span>
+                <span class="flex-1 text-left"><b>Backup / Restore</b><small>Data file mein save karein / wapas layein</small></span>
                 <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
             </button>
             <div class="h-px bg-slate-700/70 my-2"></div>
@@ -1072,6 +1095,103 @@
         </div>
     </section>
 
+    <!-- ================= SALE DETAIL SHEET ================= -->
+    <div id="detailSheetBackdrop" class="sheet-backdrop" onclick="closeSheet('detailSheet')"></div>
+    <section id="detailSheet" class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+            <h3><i class="fa-solid fa-list-check text-teal-400"></i> Sale Detail</h3>
+            <button onclick="closeSheet('detailSheet')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="sheet-body space-y-4">
+            <div class="rounded-2xl bg-teal-500/10 border border-teal-500/25 p-3.5 text-[12px] text-teal-50 leading-relaxed">
+                Pichli saved reports ki <b>date-wise detail</b> khud ban jayegi - har din ki Booking, Execution aur MTD ke sath. Phir aik hi message copy karke WhatsApp par bhej dein.
+            </div>
+            <div class="field">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Period</label>
+                <select id="detailRange" onchange="onDetailRangeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-teal-500">
+                    <option value="month" selected>Is Mahine ki saari</option>
+                    <option value="7">Aakhri 7 din</option>
+                    <option value="30">Aakhri 30 din</option>
+                    <option value="all">Saari History</option>
+                    <option value="custom">Apni Date Range</option>
+                </select>
+            </div>
+            <div id="detailCustom" class="hidden grid grid-cols-2 gap-3">
+                <div class="field">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">From</label>
+                    <input type="date" id="detailFrom">
+                </div>
+                <div class="field">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">To</label>
+                    <input type="date" id="detailTo">
+                </div>
+            </div>
+            <button onclick="buildDetail()" class="w-full bg-gradient-to-r from-teal-500 to-emerald-600 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-teal-900/40 flex items-center justify-center gap-2 active:scale-[.98] transition">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Detail Banayein
+            </button>
+            <div id="detailStats" class="hidden grid grid-cols-3 gap-2 text-center"></div>
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Detail Message</label>
+                <textarea id="detailPreview" rows="14" readonly class="field-area font-mono text-xs" placeholder="Detail yahan banegi..."></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="copyDetail()" class="text-sm font-bold bg-slate-700 text-white py-3 rounded-2xl"><i class="fa-regular fa-copy mr-1"></i>Copy Detail</button>
+                <button onclick="shareDetail()" class="text-sm font-bold bg-green-600 text-white py-3 rounded-2xl"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= MISSED DAY SHEET ================= -->
+    <div id="missedSheetBackdrop" class="sheet-backdrop" onclick="closeSheet('missedSheet')"></div>
+    <section id="missedSheet" class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+            <h3><i class="fa-solid fa-calendar-plus text-sky-400"></i> Missed Din Add Karein</h3>
+            <button onclick="closeSheet('missedSheet')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="sheet-body space-y-4">
+            <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-3.5 text-[12px] text-sky-50 leading-relaxed">
+                Jis din ki sale add karna <b>reh gayi thi</b>, us ki date chunein. Form us din ke liye khul jayega - sale bharein aur <b>Save Changes</b> dabayein. Us ke baad walay dinon ki <b>MTD khud dobara hisaab</b> ho jayegi, aur aaj ki entry ko kuch nahi hoga.
+            </div>
+            <div class="field">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Missed Din ki Date</label>
+                <input type="date" id="missedDate">
+            </div>
+            <button onclick="startAddMissedFromSheet()" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-sky-900/40 flex items-center justify-center gap-2 active:scale-[.98] transition">
+                <i class="fa-solid fa-pen"></i> Is Din ki Entry Kholein
+            </button>
+        </div>
+    </section>
+
+    <!-- ================= BACKUP / RESTORE SHEET ================= -->
+    <div id="backupSheetBackdrop" class="sheet-backdrop" onclick="closeSheet('backupSheet')"></div>
+    <section id="backupSheet" class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+            <h3><i class="fa-solid fa-box-archive text-indigo-400"></i> Backup / Restore</h3>
+            <button onclick="closeSheet('backupSheet')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="sheet-body space-y-4">
+            <div class="rounded-2xl bg-indigo-500/10 border border-indigo-500/25 p-3.5 text-[12px] text-indigo-50 leading-relaxed">
+                Backup file mein aaj ki entry, <b>saari history</b>, naam aur settings save hoti hain. File ko WhatsApp / Google Drive mein mehfooz rakhein - phone badle ya data saaf ho jaye to isi file se sab wapas aa jayega. <b>PIN aur Cloud config backup mein nahi jata.</b>
+            </div>
+            <div id="backupInfo" class="rounded-2xl bg-slate-900/70 border border-slate-700 p-3.5 text-[12px] text-slate-300 leading-relaxed"></div>
+            <button onclick="downloadBackup()" class="w-full bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-900/40 flex items-center justify-center gap-2 active:scale-[.98] transition">
+                <i class="fa-solid fa-download"></i> Backup Download Karein
+            </button>
+            <div class="h-px bg-slate-700/70"></div>
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Restore: Backup File Chunein</label>
+                <input type="file" id="backupFile" accept=".json,application/json" class="w-full text-sm text-slate-300">
+            </div>
+            <button onclick="restoreBackupFromFile()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-amber-900/40 flex items-center justify-center gap-2 active:scale-[.98] transition">
+                <i class="fa-solid fa-upload"></i> Restore Karein
+            </button>
+            <p class="text-[11px] text-slate-400 leading-relaxed"><i class="fa-solid fa-shield-halved mr-1 text-emerald-400"></i>Restore se pehle mojooda data ki <b>safety backup file khud download</b> ho jayegi, taa ke ghalti ho to wapas ja saken.</p>
+        </div>
+    </section>
+
     <!-- ================= OPENING SHEET ================= -->
     <div id="openingSheetBackdrop" class="sheet-backdrop" onclick="closeSheet('openingSheet')"></div>
     <section id="openingSheet" class="bottom-sheet">
@@ -1128,8 +1248,9 @@
                 <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             <div id="historyList" class="p-4 overflow-y-auto space-y-3 flex-1 text-xs font-mono"></div>
-            <div class="p-3 bg-slate-900 border-t border-slate-700 flex justify-between">
+            <div class="p-3 bg-slate-900 border-t border-slate-700 flex flex-wrap gap-2 justify-between">
                 <button onclick="undoLastShift()" class="text-xs bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 px-3 py-1.5 rounded-lg transition font-medium"><i class="fa-solid fa-rotate-left mr-1"></i>Undo Last Shift</button>
+                <button onclick="closeHistoryModal(); openDetailSheet()" class="text-xs bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 px-3 py-1.5 rounded-lg transition font-medium"><i class="fa-solid fa-list-check mr-1"></i>Detail Banayein</button>
                 <button onclick="clearHistory()" class="text-xs bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-lg transition font-medium">Clear History</button>
             </div>
         </div>
@@ -1356,7 +1477,7 @@ W/s.{execWs}
 
         // ---------- Calculation ----------
         function calculateAll() {
-            if (viewMode) return $('msgPreview').value;
+            if (viewMode && !editMode) return $('msgPreview').value;
             const todayRetail = num($('todayRetail').value);
             const todayWs = num($('todayWs').value);
             const todayBooking = todayRetail + todayWs;
@@ -1428,7 +1549,7 @@ W/s.{execWs}
         }
 
         async function copyAndAdvance() {
-            if (viewMode) { showToast('Ye purani report hai. Pehle "Aaj par wapas" dabayein', true); return; }
+            if (viewMode) { showToast('Ye purani report hai. Pehle Save / "Aaj par wapas" dabayein', true); return; }
             const todayBooking = num($('todayRetail').value) + num($('todayWs').value);
             if (!todayBooking && !confirm('Aaj ki booking 0 hai. Phir bhi agle din par shift karein?')) return;
 
@@ -1521,6 +1642,7 @@ W/s.{execWs}
         }
 
         function enterViewMode(entry, liveDate) {
+            if (editMode) { editMode = false; editKind = ''; editDate = ''; $('reportDate').disabled = false; setBannerForView(); }
             if (!viewMode) {
                 liveState = getState();
                 // date box pehle hi badal chuka hota hai, asli aaj ki date wapas rakho
@@ -1543,6 +1665,9 @@ W/s.{execWs}
 
         function exitViewMode(toast) {
             if (!viewMode) return;
+            editMode = false; editKind = ''; editDate = '';
+            const rd = $('reportDate'); if (rd) rd.disabled = false;
+            setBannerForView();
             viewMode = false;
             setFormLocked(false);
             $('viewBanner').classList.add('hidden');
@@ -1561,14 +1686,21 @@ W/s.{execWs}
             if (entry && d !== liveDate) { enterViewMode(entry, liveDate); return; }
 
             if (viewMode) {
-                // Purani date se aisi date par gaye jiska record nahi
-                showToast(formatDate(d) + ' ki koi report save nahi', true);
-                $('reportDate').value = $('viewDateText').textContent ? reverseDate($('viewDateText').textContent) : liveDate;
+                // Purani date se aisi date par gaye jiska record nahi - missed day add ka poochho
+                const curView = $('viewDateText').textContent ? reverseDate($('viewDateText').textContent) : liveDate;
+                if (confirm(formatDate(d) + ' ki koi report save nahi hai.\n\nKya ye din Missed Day ke tor par add karein?')) {
+                    cancelEditSilent();
+                    startAddMissed(d);
+                } else {
+                    $('reportDate').value = curView;
+                }
                 return;
             }
             if (d && liveDate && d < liveDate) {
-                const ok = confirm(formatDate(d) + ' ki koi purani report save nahi hai.\n\nKya aaj wali entry ki date badal kar ' + formatDate(d) + ' karni hai?');
+                const ok = confirm(formatDate(d) + ' ki koi purani report save nahi hai.\n\nKya ye din Missed Day ke tor par add karein? (Aaj ki entry safe rahegi)');
                 if (!ok) { $('reportDate').value = liveDate; return; }
+                startAddMissed(d);
+                return;
             }
             calculateAll();
             renderDateHint();
@@ -1625,6 +1757,7 @@ W/s.{execWs}
                         <span class="font-bold text-emerald-400"></span>
                         <div class="flex gap-2">
                             <button class="h-open text-[11px] bg-emerald-600/30 text-emerald-200 hover:bg-emerald-600/50 px-2 py-1 rounded"><i class="fa-regular fa-eye"></i> Kholein</button>
+                            <button class="h-edit text-[11px] bg-sky-600/30 text-sky-200 hover:bg-sky-600/50 px-2 py-1 rounded"><i class="fa-solid fa-pen"></i> Edit</button>
                             <button class="h-copy text-[11px] bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded"><i class="fa-regular fa-copy"></i> Copy</button>
                             <button class="h-del text-[11px] bg-red-500/20 text-red-400 hover:bg-red-500/30 px-2 py-1 rounded"><i class="fa-solid fa-trash"></i></button>
                         </div>
@@ -1636,6 +1769,13 @@ W/s.{execWs}
                     closeHistoryModal();
                     $('reportDate').value = h.date;
                     onReportDateChange();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+                card.querySelector('.h-edit').addEventListener('click', () => {
+                    closeHistoryModal();
+                    $('reportDate').value = h.date;
+                    onReportDateChange();
+                    if (viewMode) startEditOld();
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 });
                 card.querySelector('.h-copy').addEventListener('click', async () => {
@@ -2523,6 +2663,368 @@ W/s.{execWs}
             applyState(defaultState);
             openSheet('openingSheet');
             showToast('Reset ho gaya, ab Opening set karein');
+        }
+
+
+        // ================= EDIT PURANI ENTRY / MISSED DAY =================
+        let editMode = false;
+        let editKind = '';        // 'edit' | 'add'
+        let editDate = '';
+
+        const fmtNum = n => (num(n) || 0).toLocaleString('en-US');
+
+        // Kisi bhi saved state se waisa hi message banao jaisa calculateAll banata hai
+        function buildMessageFromState(s) {
+            const todayBooking = num(s.todayRetail) + num(s.todayWs);
+            const yestBooking = num(s.yestRetail) + num(s.yestWs);
+            const mtdSale = num(s.prevMtd) + yestBooking;
+            const brandsText = (s.brands || []).filter(b => (b.name || '').trim())
+                .map(b => (s.brandFmt || DEFAULT_BRAND_FMT).split('{name}').join(b.name).split('{amount}').join(blankZero(num(b.amount))))
+                .join('\n');
+            const values = {
+                sr: s.srName, city: s.cityName, date: formatDate(s.reportDate),
+                todayBooking: todayBooking, retailBooking: blankZero(num(s.todayRetail)), wsBooking: blankZero(num(s.todayWs)),
+                brandsList: brandsText, yestBooking: yestBooking, execTotal: yestBooking,
+                execRetail: blankZero(num(s.yestRetail)), execWs: blankZero(num(s.yestWs)),
+                yestRetail: blankZero(num(s.yestRetail)), yestWs: blankZero(num(s.yestWs)),
+                mtdSale: mtdSale
+            };
+            const template = s.msgTemplate || defaultTemplate;
+            return template.replace(/\{(\w+)\}/g, (m, key) =>
+                Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : m);
+        }
+
+        // Entry ke totals: state ho to us se, warna message parse karke
+        function entryTotals(entry) {
+            if (entry.state) {
+                const s = entry.state;
+                const exec = num(s.yestRetail) + num(s.yestWs);
+                return {
+                    booking: num(s.todayRetail) + num(s.todayWs),
+                    bookingRetail: num(s.todayRetail), bookingWs: num(s.todayWs),
+                    exec: exec, execRetail: num(s.yestRetail), execWs: num(s.yestWs),
+                    mtd: num(s.prevMtd) + exec, prevMtd: num(s.prevMtd)
+                };
+            }
+            const v = parseReportMessage(entry.msg).values;
+            const exec = v.execTotal ?? v.yestBooking ?? 0;
+            return {
+                booking: v.todayBooking ?? ((v.retailBooking || 0) + (v.wsBooking || 0)),
+                bookingRetail: v.retailBooking || 0, bookingWs: v.wsBooking || 0,
+                exec: exec, execRetail: v.execRetail || 0, execWs: v.execWs || 0,
+                mtd: v.mtdSale || 0, prevMtd: (v.mtdSale || 0) - exec
+            };
+        }
+
+        // Edit/Add ke baad saari history ki MTD chain dobara seedhi karo
+        // (har din ki "Kal tak ki MTD" = us se pichle din ki MTD; naya mahina aaye to wahi purani rakho)
+        function recalcHistoryChain() {
+            const hist = readJSON(HISTORY_KEY, []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+            let prev = null, changed = 0;
+            hist.forEach(h => {
+                const t = entryTotals(h);
+                if (h.state && prev && (h.date || '').slice(0, 7) === (prev.date || '').slice(0, 7)) {
+                    if (num(h.state.prevMtd) !== prev.mtd) {
+                        h.state = Object.assign({}, h.state, { prevMtd: String(prev.mtd) });
+                        h.msg = buildMessageFromState(h.state);
+                        changed++;
+                    }
+                    t.mtd = num(h.state.prevMtd) + num(h.state.yestRetail) + num(h.state.yestWs);
+                }
+                prev = { date: h.date, mtd: t.mtd };
+            });
+            if (changed) writeJSON(HISTORY_KEY, hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')));
+            return changed;
+        }
+
+        function setBannerForEdit(kind, date) {
+            $('viewDateText').textContent = formatDate(date);
+            $('viewNote').textContent = kind === 'add'
+                ? 'Missed Day Add ho raha hai. Sale bharein aur Save Changes dabayein - aaj ki entry safe rahegi.'
+                : 'Edit Mode: tabdeeli karke Save Changes dabayein. Is ke baad walay dinon ki MTD khud dobara hisaab ho jayegi.';
+            $('viewActions').classList.add('hidden');
+            $('editActions').classList.remove('hidden');
+            $('editActions').classList.add('grid');
+            $('viewBanner').classList.remove('hidden');
+        }
+        function setBannerForView() {
+            $('viewActions').classList.remove('hidden');
+            $('editActions').classList.add('hidden');
+            $('editActions').classList.remove('grid');
+        }
+
+        function startEditOld() {
+            if (!viewMode || editMode) return;
+            const entry = findHistory($('reportDate').value);
+            if (!entry) { showToast('Is date ki saved report nahi mili', true); return; }
+            editMode = true; editKind = 'edit'; editDate = entry.date;
+            setFormLocked(false);
+            const snap = entry.state ? Object.assign({}, entry.state) : stateFromMessage(entry, liveState);
+            snap.reportDate = entry.date;
+            applyState(snap);
+            $('reportDate').disabled = true;
+            setBannerForEdit('edit', entry.date);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('Edit mode on - tabdeeli karke Save karein');
+        }
+
+        function startAddMissed(date) {
+            if (!date) { showToast('Pehle date chunein', true); return; }
+            const existing = findHistory(date);
+            if (existing) {
+                $('reportDate').value = date;
+                if (!viewMode) onReportDateChange();
+                if (viewMode) startEditOld();
+                showToast('Is date ki report pehle se hai - Edit mode khol diya');
+                return;
+            }
+            if (!viewMode) { liveState = getState(); }
+            viewMode = true; editMode = true; editKind = 'add'; editDate = date;
+            // Pichli saved report se MTD aur Execution khud bhar do (agar pichla din hi hai)
+            const hist = readJSON(HISTORY_KEY, []).filter(h => h.date < date).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const prevEntry = hist[0] || null;
+            const base = Object.assign({}, liveState);
+            const blank = {
+                reportDate: date, todayRetail: '', todayWs: '', yestRetail: '', yestWs: '',
+                prevMtd: base.prevMtd || '',
+                brands: (base.brands || defaultState.brands).map(b => ({ name: b.name, amount: '' }))
+            };
+            if (prevEntry) {
+                const pt = entryTotals(prevEntry);
+                blank.prevMtd = String(pt.mtd);
+                if (nextDate(prevEntry.date) === date) {
+                    blank.yestRetail = pt.bookingRetail ? String(pt.bookingRetail) : '';
+                    blank.yestWs = pt.bookingWs ? String(pt.bookingWs) : '';
+                }
+            }
+            applyState(Object.assign({}, base, blank));
+            $('reportDate').disabled = true;
+            setFormLocked(false);
+            $('reportDate').disabled = true;
+            setBannerForEdit('add', date);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(formatDate(date) + ' ki entry bharein aur Save karein');
+        }
+
+        function saveEditedOld() {
+            if (!editMode || !editDate) return;
+            const s = getState();
+            s.reportDate = editDate;
+            const msg = buildMessageFromState(s);
+            saveHistoryEntry({
+                date: editDate,
+                savedAt: new Date().toLocaleString() + (editKind === 'add' ? ' (missed add)' : ' (edited)'),
+                msg: msg, state: s
+            });
+            const fixed = recalcHistoryChain();
+            const wasAdd = editKind === 'add';
+            const d = editDate;
+            editMode = false; editKind = ''; editDate = '';
+            $('reportDate').disabled = false;
+            setBannerForView();
+            exitViewMode(false);
+            renderHistory();
+            showToast((wasAdd ? 'Missed day add ho gaya!' : 'Purani report update ho gayi!') +
+                (fixed ? ' ' + fixed + ' aglay dinon ki MTD bhi theek kar di.' : ''));
+        }
+
+        function cancelEditOld() {
+            if (!editMode) return;
+            const wasAdd = editKind === 'add';
+            const d = editDate;
+            editMode = false; editKind = ''; editDate = '';
+            $('reportDate').disabled = false;
+            setBannerForView();
+            if (wasAdd) { exitViewMode(true); return; }
+            const entry = findHistory(d);
+            if (entry) { enterViewMode(entry, liveState ? liveState.reportDate : undefined); }
+            else exitViewMode(true);
+        }
+        // Date change ke andar se edit band karke wapas live par aana ho to
+        function cancelEditSilent() {
+            editMode = false; editKind = ''; editDate = '';
+            $('reportDate').disabled = false;
+            setBannerForView();
+            viewMode = false;
+            setFormLocked(false);
+            $('viewBanner').classList.add('hidden');
+            if (liveState) applyState(liveState);
+            liveState = null;
+        }
+
+        function prefillMissedDate() {
+            const el = $('missedDate');
+            if (el && !el.value) {
+                const d = new Date(); d.setDate(d.getDate() - 1);
+                el.value = localDateStr(d);
+            }
+        }
+        function startAddMissedFromSheet() {
+            const d = $('missedDate').value;
+            if (!d) { showToast('Date chunein', true); return; }
+            closeSheet('missedSheet');
+            startAddMissed(d);
+        }
+
+        // ================= SALE DETAIL =================
+        function openDetailSheet() {
+            openSheet('detailSheet');
+            buildDetail();
+        }
+        function onDetailRangeChange() {
+            $('detailCustom').classList.toggle('hidden', $('detailRange').value !== 'custom');
+            $('detailCustom').classList.toggle('grid', $('detailRange').value === 'custom');
+        }
+        function detailEntries() {
+            const hist = readJSON(HISTORY_KEY, []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+            if (!hist.length) return [];
+            const range = $('detailRange').value;
+            const lastDate = hist[hist.length - 1].date;
+            if (range === 'all') return hist;
+            if (range === 'month') {
+                const ym = (lastDate || '').slice(0, 7);
+                return hist.filter(h => (h.date || '').slice(0, 7) === ym);
+            }
+            if (range === '7' || range === '30') {
+                const days = Number(range);
+                const end = new Date((lastDate || '') + 'T00:00:00');
+                const start = new Date(end); start.setDate(start.getDate() - (days - 1));
+                const s = localDateStr(start);
+                return hist.filter(h => h.date >= s && h.date <= lastDate);
+            }
+            if (range === 'custom') {
+                const f = $('detailFrom').value, t = $('detailTo').value;
+                return hist.filter(h => (!f || h.date >= f) && (!t || h.date <= t));
+            }
+            return hist;
+        }
+        function buildDetailText(entries) {
+            const live = readJSON(STORAGE_KEY, {}) || {};
+            const sr = (entries.find(e => e.state) || {}).state?.srName || live.srName || defaultState.srName;
+            const city = (entries.find(e => e.state) || {}).state?.cityName || live.cityName || defaultState.cityName;
+            let totBooking = 0, totExec = 0, best = null;
+            const lines = entries.map(h => {
+                const t = entryTotals(h);
+                totBooking += t.booking; totExec += t.exec;
+                if (!best || t.exec > best.exec) best = { date: h.date, exec: t.exec };
+                return formatDate(h.date) + '  Booking: ' + fmtNum(t.booking) + ' | Execution: ' + fmtNum(t.exec) + ' | MTD: ' + fmtNum(t.mtd);
+            });
+            const lastMtd = entries.length ? entryTotals(entries[entries.length - 1]).mtd : 0;
+            const avg = entries.length ? Math.round(totExec / entries.length) : 0;
+            const text =
+'*Sale Detail Report*\n' +
+'SR = ' + sr + '\n' +
+'City = ' + city + '\n' +
+'Period: ' + formatDate(entries[0].date) + ' to ' + formatDate(entries[entries.length - 1].date) + '\n' +
+'Total Days: ' + entries.length + '\n\n' +
+'*Date-wise Detail*\n' + lines.join('\n') + '\n\n' +
+'*Summary*\n' +
+'Total Booking: ' + fmtNum(totBooking) + '\n' +
+'Total Execution: ' + fmtNum(totExec) + '\n' +
+'Aakhri MTD: ' + fmtNum(lastMtd) + '\n' +
+'Rozana Average Execution: ' + fmtNum(avg) + '\n' +
+(best ? 'Sab se zyada Execution: ' + formatDate(best.date) + ' (' + fmtNum(best.exec) + ')' : '');
+            return { text, totBooking, totExec, lastMtd, count: entries.length };
+        }
+        function buildDetail() {
+            const entries = detailEntries();
+            const box = $('detailStats');
+            if (!entries.length) {
+                $('detailPreview').value = '';
+                box.classList.add('hidden');
+                showToast('Is period mein koi saved report nahi', true);
+                return;
+            }
+            const d = buildDetailText(entries);
+            $('detailPreview').value = d.text;
+            box.classList.remove('hidden');
+            box.innerHTML = '';
+            [['Days', d.count], ['Booking', fmtNum(d.totBooking)], ['Execution', fmtNum(d.totExec)]].forEach(([k, v]) => {
+                const div = document.createElement('div');
+                div.className = 'rounded-xl bg-slate-900/70 border border-slate-700 p-2.5';
+                div.innerHTML = '<p class="text-[10px] uppercase tracking-wider text-slate-400"></p><p class="text-sm font-bold text-teal-300"></p>';
+                div.querySelectorAll('p')[0].textContent = k;
+                div.querySelectorAll('p')[1].textContent = v;
+                box.appendChild(div);
+            });
+        }
+        async function copyDetail() {
+            if (!$('detailPreview').value) buildDetail();
+            if (!$('detailPreview').value) return;
+            const ok = await copyText($('detailPreview').value);
+            showToast(ok ? 'Detail copy ho gayi!' : 'Copy nahi hua', !ok);
+        }
+        function shareDetail() {
+            if (!$('detailPreview').value) buildDetail();
+            if (!$('detailPreview').value) return;
+            window.open('https://wa.me/?text=' + encodeURIComponent($('detailPreview').value), '_blank');
+        }
+
+        // ================= BACKUP / RESTORE =================
+        const BACKUP_KEYS = [STORAGE_KEY, HISTORY_KEY, UNDO_KEY, THEME_KEY, NAME_KEY];
+        const LAST_BACKUP_KEY = 'wa_sale_last_backup';
+        function collectBackup() {
+            const keys = {};
+            BACKUP_KEYS.forEach(k => { const v = lsGet(k); if (v !== null) keys[k] = v; });
+            return { app: 'wa-sale-messages', version: 2, exportedAt: new Date().toISOString(), keys: keys };
+        }
+        function downloadBackupFile(obj, name) {
+            const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        }
+        function downloadBackup() {
+            downloadBackupFile(collectBackup(), 'sale-backup-' + localDateStr(new Date()) + '.json');
+            try { localStorage.setItem(LAST_BACKUP_KEY, String(Date.now())); } catch (e) {}
+            refreshBackupInfo();
+            showToast('Backup download ho gaya - file mehfooz rakhein');
+        }
+        function refreshBackupInfo() {
+            const el = $('backupInfo');
+            if (!el) return;
+            const hist = readJSON(HISTORY_KEY, []);
+            const last = num(lsGet(LAST_BACKUP_KEY));
+            el.innerHTML = '';
+            const p = document.createElement('p');
+            p.textContent = 'Abhi is phone par: ' + hist.length + ' saved reports (history)' +
+                (last ? ' - Aakhri backup: ' + new Date(last).toLocaleString() : ' - Abhi tak koi backup nahi liya');
+            el.appendChild(p);
+        }
+        function restoreBackupFromFile() {
+            const f = $('backupFile').files && $('backupFile').files[0];
+            if (!f) { showToast('Pehle backup file chunein', true); return; }
+            const reader = new FileReader();
+            reader.onload = () => {
+                let obj = null;
+                try { obj = JSON.parse(reader.result); } catch (e) {}
+                if (!obj || obj.app !== 'wa-sale-messages' || !obj.keys || typeof obj.keys !== 'object') {
+                    showToast('Ye file Sale app ki backup nahi lagti', true); return;
+                }
+                const histCount = (() => { try { return JSON.parse(obj.keys[HISTORY_KEY] || '[]').length; } catch (e) { return 0; } })();
+                if (!confirm('Restore karein? Mojooda data is backup se badal jayega.\nBackup mein ' + histCount + ' reports hain.\n\n(Pehle mojooda data ki safety backup file download ho jayegi)')) return;
+                // Safety: pehle mojooda data ki file de do
+                downloadBackupFile(collectBackup(), 'safety-backup-' + localDateStr(new Date()) + '.json');
+                BACKUP_KEYS.forEach(k => {
+                    try {
+                        if (Object.prototype.hasOwnProperty.call(obj.keys, k)) localStorage.setItem(k, obj.keys[k]);
+                        else localStorage.removeItem(k);
+                    } catch (e) {}
+                });
+                try { localStorage.setItem(LOCAL_TS_KEY, String(Date.now())); } catch (e) {}
+                if (viewMode) cancelEditSilent();
+                loadData();
+                renderDateHint();
+                renderHistory();
+                refreshBackupInfo();
+                onLocalDataChanged();
+                closeSheet('backupSheet');
+                showToast('Restore ho gaya! ' + histCount + ' reports wapas aa gayin');
+            };
+            reader.onerror = () => showToast('File parhi nahi gayi', true);
+            reader.readAsText(f);
         }
 
         // ---------- Toast ----------

@@ -1,6 +1,6 @@
 // Sale Report - offline support
 // Naya version daalne par sirf ye number badal dein (v1 -> v2)
-const CACHE = 'sale-report-v2';
+const CACHE = 'sale-report-v3';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 // In websites ki files (design, icons, Firebase code) bhi save karo taa ke bina net app khule
 const CDN_HOSTS = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'www.gstatic.com'];
